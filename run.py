@@ -40,22 +40,22 @@ from datetime import date
 
 BENCHMARKS = [
     "chaos",
-    "fannkuch",
-    "go",
-    "json_dumps",
-    "nbody",
-    # "nqueens",
-    "pathlib",
-    ("pickle", "pickle_list"),
-    "pidigits",
-    "regex_dna",
-    "regex_effbot",
-    "regex_v8",
-    "scimark",
-    "spectral_norm",
-    "telco",
-    "unpack_sequence",
-    ("pickle", "unpickle"),
+    # "fannkuch",
+    # "go",
+    # "json_dumps",
+    # "nbody",
+    # # "nqueens",
+    # "pathlib",
+    # ("pickle", "pickle_list"),
+    # "pidigits",
+    # "regex_dna",
+    # "regex_effbot",
+    # "regex_v8",
+    # "scimark",
+    # "spectral_norm",
+    # "telco",
+    # "unpack_sequence",
+    # ("pickle", "unpickle"),
 ]
 
 def parse_args():
@@ -94,96 +94,109 @@ def determine_base_dir(n: bool) -> Path:
 
 def main():
     args = parse_args()
-    metric = "memory" if args.m else "time"
-
-    interpreted_only = args.i
-    dont_delete = args.s
-
+    # metric = "memory" if args.m else "time"
     base_dir = determine_base_dir(args.n)
     print(base_dir)
 
-    PYTHONS = [
-        ("/home/michal/thesis/perf/venv-native-dsl/bin/python", {"manual": False, "jvm": False}),
-        ("/home/michal/thesis/perf/venv-native-manual/bin/python", {"manual": True, "jvm": False}),
-        ("/home/michal/thesis/perf/venv-jvm/bin/python", {"manual": False, "jvm": True}),
-        ("/home/michal/thesis/perf/venv-jvm/bin/python", {"manual": True, "jvm": True}),
-    ]
+    for metric in ["memory", "time"]:
+        for interpreted in [True, False]:
+            interpreted_only = interpreted
+            dont_delete = args.s
 
-    for python in PYTHONS:
-        method = "jvm" if python[1]["jvm"] else "native"
-        type_ = "manual" if python[1]["manual"] else "dsl"
-        prefix = f"{type_}_{method}_{metric}"
+            current_dir = str(Path.cwd())
 
-        control_file = Path(base_dir, f"{prefix}_control_file.txt")
-        if interpreted_only:
-            control_file = Path(base_dir, f"{prefix}_control_file_interpreted.txt")
+            PYTHONS = [
+                (current_dir + "/venv-native-dsl/bin/python", {"manual": False, "jvm": False}),
+                (current_dir + "/venv-native-manual/bin/python", {"manual": True, "jvm": False}),
+                # (current_dir + "/venv-jvm/bin/python", {"manual": False, "jvm": True}),
+                # (current_dir + "/venv-jvm/bin/python", {"manual": True, "jvm": True}),
+            ]
 
-        control_file.touch(exist_ok=True)
-        if args.r:
-            control_file.write_text("")
-            print(f"control file {control_file} reset, rerun without -r flag to start")
-            return
+            for python in PYTHONS:
+                method = "jvm" if python[1]["jvm"] else "native"
+                type_ = "manual" if python[1]["manual"] else "dsl"
+                prefix = f"{type_}_{method}_{metric}"
 
-        completed = {line.strip() for line in control_file.read_text().splitlines() if line.strip()}
+                control_file = Path(base_dir, f"{prefix}_control_file.txt")
+                if interpreted_only:
+                    control_file = Path(base_dir, f"{prefix}_control_file_interpreted.txt")
 
-        for bench in BENCHMARKS:
-            bench_dir: str = bench
-            multi_bench = False
+                control_file.touch(exist_ok=True)
+                if args.r:
+                    control_file.write_text("")
+                    print(f"control file {control_file} reset, rerun without -r flag to start")
+                    return
 
-            if isinstance(bench, tuple):
-                multi_bench = True
-                bench_dir = bench[0]
-                bench = bench[1]
-            if bench in completed:
-                print(f"Already finished: {bench}")
-                continue
-            if interpreted_only:
-                out_dir = base_dir / f"{bench}-out" / type_ / method / metric / "interpreted"
-            else:
-                out_dir = base_dir / f"{bench}-out" / type_ / method / metric
+                completed = {line.strip() for line in control_file.read_text().splitlines() if line.strip()}
 
-            out_dir.mkdir(exist_ok=True, parents=True)
-            json_full_path = out_dir / f"{prefix}_{bench}.json"
-            old_json = json_full_path
-            if old_json.exists():
-                if dont_delete:
-                    print(f"Would delete: {old_json}")
-                else:
-                    print(f"Removing: {old_json}")
-                    old_json.unlink()
+                for bench in BENCHMARKS:
+                    bench_dir: str = bench
+                    multi_bench = False
 
-            print(f"Running {bench} for {prefix} python {python} in {base_dir}")
+                    if isinstance(bench, tuple):
+                        multi_bench = True
+                        bench_dir = bench[0]
+                        bench = bench[1]
+                    if bench in completed:
+                        print(f"Already finished: {bench}")
+                        continue
+                    if interpreted_only:
+                        out_dir = base_dir / f"{bench}-out" / type_ / method / metric / "interpreted"
+                    else:
+                        out_dir = base_dir / f"{bench}-out" / type_ / method / metric
 
-            # set different pycache for manual interpreter
-            my_env = os.environ.copy()
-            if python[1]["manual"] and python[1]["jvm"]:
-                my_env["PYTHONPYCACHEPREFIX"] = ".normalpyccache"
+                    out_dir.mkdir(exist_ok=True, parents=True)
+                    json_full_path = out_dir / f"{prefix}_{bench}.json"
+                    old_json = json_full_path
+                    if old_json.exists():
+                        if dont_delete:
+                            print(f"Would delete: {old_json}")
+                        else:
+                            print(f"Removing: {old_json}")
+                            old_json.unlink()
 
-            # set interpreter only options
-            cmd: list[str] = [python[0]]
-            if interpreted_only:
-                cmd += ["--experimental-options", "--engine.Compilation=false"]
+                    print(f"Running {bench} for {prefix} python {python} in {base_dir}")
 
-            # set Bytecode DSL options for JVM
-            if python[1]["jvm"]:
-                if python[1]["manual"]:
-                    cmd.append("--vm.Dpython.EnableBytecodeDSLInterpreter=false")
-                else:
-                    cmd.append("--vm.Dpython.EnableBytecodeDSLInterpreter=true")
+                    # set different pycache for manual interpreter
+                    my_env = os.environ.copy()
+                    if python[1]["manual"] and python[1]["jvm"]:
+                        my_env["PYTHONPYCACHEPREFIX"] = ".normalpyccache"
 
-            cmd.append(f"/home/michal/thesis/pyperformance/pyperformance/data-files/benchmarks/bm_{bench_dir}/run_benchmark.py")
-            if multi_bench:
-                cmd.append(bench)
-            if metric == "memory":
-                cmd.append("--track-memory")
+                    # set interpreter only options
+                    cmd: list[str] = [python[0]]
+                    if interpreted_only:
+                        cmd += ["--experimental-options", "--engine.Compilation=false"]
 
-            cmd += ["--output", str(out_dir / f"{prefix}_{bench}.json"), "--rigorous"]
-            result = subprocess.run(cmd, env=my_env)
+                    # set Bytecode DSL options for JVM
+                    if python[1]["jvm"]:
+                        if python[1]["manual"]:
+                            cmd.append("--vm.Dpython.EnableBytecodeDSLInterpreter=false")
+                        else:
+                            cmd.append("--vm.Dpython.EnableBytecodeDSLInterpreter=true")
 
-            if result.returncode != 0:
-                print(f"Benchmark {bench} failed with exit code {result.returncode}")
-            with control_file.open("a") as f:
-                f.write(bench + "\n")
+                    cmd.append(f"{current_dir}/pyperformance/pyperformance/data-files/benchmarks/bm_{bench_dir}/run_benchmark.py")
+                    if multi_bench:
+                        cmd.append(bench)
+                    if metric == "memory":
+                        cmd.append("--track-memory")
+
+                    if not interpreted_only:
+                        cmd.append("-w 32")
+                    else:
+                        cmd.append("-w 16")
+
+                    cmd.append("-p 20") # runs
+                    cmd.append("-n 15") # values
+                    cmd.append("-l 20") # loops
+
+                    cmd += ["--output", str(out_dir / f"{prefix}_{bench}.json")]
+
+                    result = subprocess.run(cmd, env=my_env)
+
+                    if result.returncode != 0:
+                        print(f"Benchmark {bench} failed with exit code {result.returncode}")
+                    with control_file.open("a") as f:
+                        f.write(bench + "\n")
 
 if __name__ == "__main__":
     main()

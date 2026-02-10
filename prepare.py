@@ -17,19 +17,20 @@ VENV_DIRS = [
     "venv-jvm",
 ]
 
+current_dir = str(Path.cwd())
 # Creation commands per directory (executed in order)
 CREATE_COMMANDS = {
     "venv-native-dsl": [
-        "/home/michal/oracle/graalpython/mxbuild/linux-amd64/GRAALPY_NATIVE_STANDALONE/bin/graalpy -m venv venv-native-dsl",
-        "/home/michal/thesis/perf/venv-native-dsl/bin/pip install pyperf",
+        current_dir + "/graalpy-utils/graalpython/mxbuild/linux-amd64/GRAALPY_NATIVE_STANDALONE/bin/graalpy -m venv venv-native-dsl",
+        current_dir + "/venv-native-dsl/bin/pip install pyperf",
     ],
     "venv-native-manual": [
-        "/home/michal/oracle/graalpython-manual/mxbuild/linux-amd64/GRAALPY_NATIVE_STANDALONE/bin/graalpy -m venv venv-native-manual",
-        "/home/michal/thesis/perf/venv-native-manual/bin/pip install pyperf",
+        current_dir + "/graalpy-utils/graalpython-manual/mxbuild/linux-amd64/GRAALPY_NATIVE_STANDALONE/bin/graalpy -m venv venv-native-manual",
+        current_dir + "/venv-native-manual/bin/pip install pyperf",
     ],
     "venv-jvm": [
-        "/home/michal/oracle/graalpython-jvm/mxbuild/linux-amd64/GRAALPY_JVM_STANDALONE/bin/graalpy -m venv venv-jvm",
-        "/home/michal/thesis/perf/venv-jvm/bin/pip install pyperf",
+        current_dir + "/graalpy-utils/graalpython-jvm/mxbuild/linux-amd64/GRAALPY_JVM_STANDALONE/bin/graalpy -m venv venv-jvm",
+        current_dir + "/venv-jvm/bin/pip install pyperf",
     ],
 }
 
